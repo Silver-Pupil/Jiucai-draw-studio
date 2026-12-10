@@ -1,0 +1,13 @@
+{
+  "name": "恐龙绘图站",
+  "short_name": "恐龙绘图站",
+  "description": "恐龙绘图站 图像生成工作台",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#030712",
+  "theme_color": "#111827",
+  "icons": [
+    { "src": "./klong.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

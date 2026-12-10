@@ -1,0 +1,254 @@
+/* 自定义样式：登录页视觉、缺失的小工具类、跨页面通用细节。 */
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  font-family: var(--font-ui-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: rgb(24 24 27 / 0.12);
+}
+
+/* 细滚动条，避免默认宽条破坏轻盈感 */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(161 161 170 / 0.45) transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgb(161 161 170 / 0.4);
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: rgb(113 113 122 / 0.55);
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ---------- 登录页 ---------- */
+.login-brand {
+  background:
+    radial-gradient(120% 80% at 12% 12%, #f7fbf2 0%, rgba(247, 251, 242, 0) 60%),
+    linear-gradient(168deg, #edf6e6 0%, #f2f8eb 42%, #fbfcf7 78%, #ffffff 100%);
+}
+.login-brand::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgb(120 150 105 / 0.055) 1px, transparent 1px);
+  background-size: 18px 18px;
+  opacity: 0.55;
+  pointer-events: none;
+}
+.login-form-panel {
+  background: linear-gradient(180deg, #fbfcfa 0%, #f8faf8 55%, #f3f6f3 100%);
+}
+.dark .login-brand {
+  background:
+    radial-gradient(110% 80% at 10% 8%, #14200f 0%, rgba(20, 32, 15, 0) 62%),
+    linear-gradient(168deg, #0b120c 0%, #0c140d 48%, #0e1210 100%);
+}
+.dark .login-brand::after {
+  opacity: 0.18;
+}
+.dark .login-form-panel {
+  background: linear-gradient(180deg, #0b0f0c 0%, #0a0c0b 100%);
+}
+
+.login-logo-ring {
+  background: #ffffff;
+  border: 1px solid #e4ecdc;
+  box-shadow: 0 6px 18px rgb(86 110 70 / 0.1);
+}
+.dark .login-logo-ring {
+  background: #161b15;
+  border-color: #263122;
+  box-shadow: none;
+}
+
+.login-feature-icon {
+  background: #eaf4e2;
+  color: #6f965d;
+  border: 1px solid #d8e8cb;
+}
+.login-feature-icon--warm {
+  background: #fdf1e6;
+  color: #c08a56;
+  border-color: #f5e2cf;
+}
+.dark .login-feature-icon {
+  background: #16200f;
+  color: #a9c79a;
+  border-color: #24301c;
+}
+.dark .login-feature-icon--warm {
+  background: #21190f;
+  color: #d6a273;
+  border-color: #33261a;
+}
+
+.login-card {
+  background: rgb(255 255 255 / 0.9);
+  border-color: #e6ece2;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.8),
+    0 20px 46px rgb(60 80 50 / 0.09);
+  backdrop-filter: saturate(1.1) blur(14px);
+}
+.dark .login-card {
+  background: rgb(18 22 18 / 0.9);
+  border-color: rgb(255 255 255 / 0.09);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.06),
+    0 20px 46px rgb(0 0 0 / 0.45);
+}
+
+.login-lock {
+  background: #171a17;
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgb(23 26 23 / 0.18);
+}
+.dark .login-lock {
+  background: #f4f5f3;
+  color: #171a17;
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.4);
+}
+
+.login-badge {
+  background: #f2f8eb;
+  border: 1px solid #ddecd1;
+  color: #6f965d;
+}
+.dark .login-badge {
+  background: #182312;
+  border-color: #29371f;
+  color: #b7d5a8;
+}
+
+.login-input {
+  background: #fbfcfa;
+  border-color: #e4e9e0;
+  color: #1b201a;
+}
+.login-input:focus {
+  border-color: #c3d9b4;
+  background: #ffffff;
+}
+.dark .login-input {
+  background: #131713;
+  border-color: #2a332a;
+  color: #e8ebe6;
+}
+.dark .login-input:focus {
+  border-color: #3b5034;
+  background: #161b16;
+}
+
+.login-getkey {
+  background: #edf6e6;
+  border-color: #cfe2bd;
+  color: #5c7a4c;
+}
+.login-getkey:hover {
+  background: #e6f2dd;
+}
+.dark .login-getkey {
+  background: #16200f;
+  border-color: #2a3a20;
+  color: #b7d5a8;
+}
+.dark .login-getkey:hover {
+  background: #1b2713;
+}
+
+.login-dino {
+  filter: drop-shadow(0 18px 18px rgb(72 90 57 / 0.16));
+}
+
+/* ---------- 通用补充 ---------- */
+.ui-success-panel {
+  background: var(--ui-success-bg);
+  color: var(--ui-success-fg);
+  border-color: var(--ui-success-border);
+}
+.ui-muted-surface {
+  background: var(--ui-muted-surface);
+}
+.ui-segmented-item {
+  color: var(--ui-fg-muted);
+}
+.ui-segmented-item:hover {
+  color: var(--ui-fg-strong);
+}
+.ui-segmented-item-active {
+  background: var(--ui-active-bg);
+  color: var(--ui-active-fg);
+  box-shadow: var(--ui-active-shadow);
+  outline: var(--ui-active-outline);
+  outline-offset: -1px;
+}
+.ui-menu-item {
+  color: var(--ui-fg-strong);
+}
+.ui-menu-item:hover {
+  background: var(--ui-menu-highlight-bg);
+}
+.ui-menu-item-active {
+  background: var(--ui-active-bg);
+  color: var(--ui-active-fg);
+  outline: var(--ui-active-outline);
+  outline-offset: -1px;
+}
+.ui-action-hover:hover {
+  background: var(--ui-action-hover-bg);
+  color: var(--ui-action-hover-fg);
+}
+.ui-active-panel {
+  background: var(--ui-active-bg);
+  color: var(--ui-active-fg);
+}
+.ui-danger-panel {
+  background: var(--ui-danger-bg);
+  color: var(--ui-danger-fg);
+}
+.ui-danger-text {
+  color: var(--ui-danger-fg);
+}
+.ui-success-text {
+  color: var(--ui-success-fg);
+}
+.ui-text-strong {
+  color: var(--ui-fg-strong);
+}
+
+.app-brand-logo {
+  object-fit: contain;
+}
+
+.app-shell-main {
+  width: 100%;
+}
+
+/* 图片生成中的呼吸边框 */
+@keyframes klong-running-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(24 24 27 / 0.08);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgb(24 24 27 / 0.03);
+  }
+}
+.image-card-running {
+  animation: klong-running-pulse 2.2s ease-in-out infinite;
+}
