@@ -29,7 +29,7 @@ export default function App() {
     if (hydrated && route !== 'login' && !channels.length) navigate('login')
   }, [hydrated, route, channels.length, navigate])
 
-  if (!hydrated) {
+  if (!hydrated && channels.length > 0 && route !== 'login') {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <span className="text-xs ui-label-muted">正在加载本地数据...</span>

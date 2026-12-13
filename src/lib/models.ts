@@ -52,9 +52,25 @@ export function pickImageModels(models: string[]): string[] {
   return out
 }
 
-/** 文本模型：除图片模型以外的所有模型都可参与对话。 */
+const NON_CHAT_MODEL_MARKERS = [
+  'audio',
+  'dall',
+  'embedding',
+  'image',
+  'moderation',
+  'rerank',
+  'speech',
+  'tts',
+  'transcribe',
+  'whisper',
+]
+
+/** 文本模型：过滤出可参与对话的模型，并排除图像、音频和嵌入模型。 */
 export function pickTextModels(models: string[]): string[] {
-  return (models || []).filter((m) => m && !isImageModel(m))
+  return (models || []).filter((model) => {
+    const normalized = (model || '').trim().toLowerCase()
+    return normalized && !NON_CHAT_MODEL_MARKERS.some((marker) => normalized.includes(marker)) && !isImageModel(normalized)
+  })
 }
 
 export function modelLabel(model: string, channelName?: string): string {

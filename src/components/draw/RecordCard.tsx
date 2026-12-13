@@ -2,7 +2,7 @@ import { useState } from 'react'
 import {
   Check,
   Clock,
-  Copy,
+  MoreHorizontal,
   Download,
   ImageOff,
   RotateCw,
@@ -12,8 +12,8 @@ import {
   Wand2,
 } from 'lucide-react'
 import type { GenerationRecord } from '../../lib/types'
-import { cn, copyText, downloadUrl, formatTime, relativeTime } from '../../lib/utils'
-import { sizeLabel } from '../../lib/sizes'
+import { cn, downloadUrl } from '../../lib/utils'
+import { parseSize } from '../../lib/sizes'
 
 interface RecordCardProps {
   record: GenerationRecord
@@ -25,7 +25,6 @@ interface RecordCardProps {
   onReuse: (record: GenerationRecord) => void
   onEditOutput: (record: GenerationRecord) => void
   onPreview: (record: GenerationRecord, index: number) => void
-  onCopyPrompt: (prompt: string) => void
   onDragStart?: (id: string) => void
   onDrop?: (id: string) => void
 }
@@ -40,7 +39,6 @@ export function RecordCard({
   onReuse,
   onEditOutput,
   onPreview,
-  onCopyPrompt,
   onDragStart,
   onDrop,
 }: RecordCardProps) {
@@ -48,6 +46,17 @@ export function RecordCard({
   const running = record.status === 'running'
   const failed = record.status === 'error'
   const images = record.images || []
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [imageSize, setImageSize] = useState<{ src: string; width: number; height: number }>()
+  const size = imageSize?.src === images[0] ? imageSize : parseSize(record.actualParams?.size || record.params.size)
+  const seconds = Math.max(0, Math.floor((record.durationMs ?? ((record.finishedAt ?? record.createdAt) - record.createdAt)) / 1000))
+  const duration = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
+  const actionClass = 'ui-card-action grid h-7 w-7 place-items-center rounded-full disabled:opacity-30 sm:h-8 sm:w-8'
+
+  const selectOrPreview = (event: React.MouseEvent) => {
+    if (event.ctrlKey || event.metaKey) onToggleSelect(record.id)
+    else onPreview(record, 0)
+  }
 
   return (
     <article
@@ -68,7 +77,8 @@ export function RecordCard({
         onDrop?.(record.id)
       }}
       className={cn(
-        'ui-image-card group relative flex flex-col overflow-hidden rounded-2xl border transition',
+        'ui-image-card group relative flex flex-col rounded-2xl border transition',
+        menuOpen && 'z-20',
         'hover:shadow-[var(--ui-card-hover-shadow)]',
         selected && 'ui-image-card-selected',
         dragOver && 'ui-drag-target',
@@ -111,15 +121,15 @@ export function RecordCard({
       </div>
 
       {/* 图片区域 */}
-      <div className="relative">
+      <div className="ui-image-preview relative aspect-[4/3] overflow-hidden rounded-t-2xl">
         {running && (
-          <div className="flex aspect-square w-full flex-col items-center justify-center gap-3 bg-[var(--ui-muted-surface)]">
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[var(--ui-muted-surface)]">
             <div className="h-7 w-7 animate-spin rounded-full border-2 border-[var(--ui-fg-subtle)] border-t-transparent" />
             <span className="text-xs ui-text-muted">正在生成...</span>
           </div>
         )}
         {!running && failed && (
-          <div className="flex aspect-square w-full flex-col items-center justify-center gap-2 bg-[var(--ui-muted-surface)] px-4 text-center">
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[var(--ui-muted-surface)] px-4 text-center">
             <ImageOff className="h-6 w-6 text-[var(--ui-danger-fg)]" />
             <span className="line-clamp-3 text-[11px] ui-text-muted">{record.error || '生成失败'}</span>
             <button
@@ -132,114 +142,53 @@ export function RecordCard({
           </div>
         )}
         {!running && !failed && (
-          <div className={cn('grid gap-0.5 bg-[var(--ui-muted-surface)]', images.length > 1 ? 'grid-cols-2' : 'grid-cols-1')}>
-            {images.map((src, i) => (
-              <button
-                key={i}
-                onClick={() => onPreview(record, i)}
-                className="group/img relative block overflow-hidden bg-black/5"
-              >
-                <img
-                  src={src}
-                  alt={record.prompt}
-                  loading="lazy"
-                  className="block h-full w-full object-cover transition duration-300 group-hover/img:scale-[1.02]"
-                />
-                <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition group-hover/img:bg-black/20 group-hover/img:opacity-100">
-                  <span className="rounded-full bg-black/50 px-2.5 py-1 text-[10px] text-white backdrop-blur">查看</span>
-                </span>
-              </button>
-            ))}
-          </div>
+          <button type="button" onClick={selectOrPreview} aria-label="打开完成记录详情" className="absolute inset-0 w-full">
+            {images[0] ? (
+              <img src={images[0]} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover"
+                onLoad={({ currentTarget }) => setImageSize({ src: images[0], width: currentTarget.naturalWidth, height: currentTarget.naturalHeight })} />
+            ) : <ImageOff className="mx-auto h-8 w-8 ui-label-muted" />}
+            {size && <span className="ui-image-info-pill absolute left-2.5 top-2.5 font-mono">{size.width}×{size.height}</span>}
+            {images.length > 1 && <span className="ui-image-info-pill absolute bottom-2.5 right-2.5">{images.length} 张</span>}
+          </button>
         )}
       </div>
 
-      {/* 信息区 */}
-      <div className="flex flex-1 flex-col gap-2 p-3">
-        <div className="flex items-start gap-2">
-          <p className="line-clamp-2 flex-1 text-[12px] leading-5 text-[var(--ui-fg-strong)]" title={record.prompt}>
-            {record.prompt || '（无提示词）'}
-          </p>
-          {!running && (
-            <button
-              aria-label="复制"
-              onClick={() => onCopyPrompt(record.prompt)}
-              className="mt-0.5 shrink-0 rounded-md p-1 ui-label-muted opacity-0 transition hover:opacity-70 group-hover:opacity-100"
-            >
-              <Copy className="h-3.5 w-3.5" />
-            </button>
-          )}
+      <div className="space-y-2 px-2 py-2 sm:p-3">
+        <div className="flex items-center gap-1.5 overflow-hidden">
+          {[record.params.size === 'auto' ? 'auto' : record.params.size, record.params.quality, String(record.params.n)].map((value, index) => (
+            <span key={index} className="ui-tag-pill truncate rounded-full px-2 py-0.5 text-[11px] font-medium">{value}</span>
+          ))}
         </div>
-
-        <div className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] ui-label-muted">
-          <span className="truncate">{record.model}</span>
-          <span>·</span>
-          <span>{sizeLabel(record.actualParams?.size || record.params.size)}</span>
-          {record.params.n > 1 && (
-            <>
-              <span>·</span>
-              <span>{images.length || record.params.n} 张</span>
-            </>
-          )}
-          <span className="ml-auto flex items-center gap-1" title={formatTime(record.createdAt)}>
-            <Clock className="h-3 w-3" />
-            {relativeTime(record.createdAt)}
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+          <span className="inline-flex min-w-0 items-center gap-1 text-xs ui-label-muted" title={record.prompt}>
+            <Clock className="h-3.5 w-3.5 shrink-0" />{duration}
           </span>
+          {!running && (
+            <div className="flex shrink-0 items-center gap-0.5">
+              {failed && <button type="button" title="重试任务" aria-label="重试任务" onClick={() => onRetry(record)} className={actionClass}><RotateCw className="h-4 w-4" /></button>}
+              <button type="button" title="复用配置" aria-label="复用配置" onClick={() => onReuse(record)} className={actionClass}><SlidersHorizontal className="h-4 w-4" /></button>
+              <button type="button" title="编辑输出" aria-label="编辑输出" disabled={!images.length} onClick={() => onEditOutput(record)} className={actionClass}><Wand2 className="h-4 w-4" /></button>
+              <button type="button" title="删除记录" aria-label="删除记录" onClick={() => onDelete(record.id)} className={cn(actionClass, 'ui-card-action-danger')}><Trash2 className="h-4 w-4" /></button>
+              <div className="relative" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false) }} onKeyDown={(event) => {
+                if (event.key === 'Escape' && menuOpen) {
+                  setMenuOpen(false)
+                  event.currentTarget.querySelector('button')?.focus()
+                }
+              }}>
+                <button type="button" title="图片操作" aria-label="图片操作" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)} className={actionClass}><MoreHorizontal className="h-4 w-4" /></button>
+                {menuOpen && (
+                  <div className="ui-glass-popover ui-dropdown-popover absolute bottom-full right-0 z-30 mb-1 w-32 rounded-2xl p-1.5">
+                    <button type="button" className="ui-menu-item flex w-full items-center gap-2 rounded-xl p-2 text-xs" onClick={() => { onFavorite(record.id); setMenuOpen(false) }}><Star className="h-4 w-4" />{record.favorite ? '取消收藏' : '收藏'}</button>
+                    <button type="button" disabled={!images.length} className="ui-menu-item flex w-full items-center gap-2 rounded-xl p-2 text-xs disabled:opacity-40" onClick={() => {
+                      images.forEach((src, index) => setTimeout(() => downloadUrl(src, `klong-${record.createdAt}-${index + 1}.${record.params.output_format}`), index * 120))
+                      setMenuOpen(false)
+                    }}><Download className="h-4 w-4" />下载</button>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </div>
-
-        {!running && (
-          <div className="flex items-center gap-0.5 border-t border-[var(--ui-divider)] pt-2">
-            <button
-              aria-label={record.favorite ? '取消收藏' : '收藏'}
-              onClick={() => onFavorite(record.id)}
-              className={cn(
-                'rounded-lg p-1.5 transition hover:bg-[var(--ui-action-hover-bg)]',
-                record.favorite ? 'text-amber-500' : 'ui-label-muted',
-              )}
-            >
-              <Star className={cn('h-3.5 w-3.5', record.favorite && 'fill-current')} />
-            </button>
-            <button
-              aria-label="下载"
-              disabled={!images.length}
-              onClick={() => images.forEach((src, i) => setTimeout(() => downloadUrl(src, `klong-${record.createdAt}-${i + 1}.png`), i * 120))}
-              className="rounded-lg p-1.5 ui-label-muted transition hover:bg-[var(--ui-action-hover-bg)] disabled:opacity-30"
-            >
-              <Download className="h-3.5 w-3.5" />
-            </button>
-            <button
-              aria-label="编辑输出"
-              disabled={!images.length}
-              onClick={() => onEditOutput(record)}
-              className="rounded-lg p-1.5 ui-label-muted transition hover:bg-[var(--ui-action-hover-bg)] disabled:opacity-30"
-            >
-              <Wand2 className="h-3.5 w-3.5" />
-            </button>
-            <button
-              aria-label="复用配置"
-              onClick={() => onReuse(record)}
-              className="rounded-lg p-1.5 ui-label-muted transition hover:bg-[var(--ui-action-hover-bg)]"
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
-            </button>
-            {failed && (
-              <button
-                aria-label="重试任务"
-                onClick={() => onRetry(record)}
-                className="rounded-lg p-1.5 ui-label-muted transition hover:bg-[var(--ui-action-hover-bg)]"
-              >
-                <RotateCw className="h-3.5 w-3.5" />
-              </button>
-            )}
-            <button
-              aria-label="删除记录"
-              onClick={() => onDelete(record.id)}
-              className="ml-auto rounded-lg p-1.5 ui-label-muted transition hover:bg-[var(--ui-danger-bg)] hover:text-[var(--ui-danger-fg)]"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        )}
       </div>
     </article>
   )

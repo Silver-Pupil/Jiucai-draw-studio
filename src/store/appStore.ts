@@ -8,7 +8,7 @@ import type {
   GenerationRecord,
   Settings,
 } from '../lib/types'
-import { DEFAULT_IMAGE_MODEL, DEFAULT_TEXT_MODEL, keyMask, pickImageModels, pickTextModels } from '../lib/models'
+import { DEFAULT_IMAGE_MODEL, DEFAULT_TEXT_MODEL, isGeminiImageModel, keyMask, pickImageModels, pickTextModels } from '../lib/models'
 import { FALLBACK_BASE_URL, fetchModelCatalog } from '../lib/api'
 import { idbGet, idbSet } from '../lib/db'
 import { uid } from '../lib/utils'
@@ -218,11 +218,18 @@ export const useAppStore = create<AppState>()(
           apiKey: channel.apiKey,
           timeout: get().settings.timeout,
         })
+        const modelConfigs = Object.fromEntries(catalog.models.map((model) => [model, {
+          ...channel.modelConfigs?.[model],
+          protocol: channel.modelConfigs?.[model]?.protocol || (isGeminiImageModel(model) ? 'gemini' : 'openai'),
+          capability: channel.modelConfigs?.[model]?.capability || (catalog.imageModels.includes(model) ? 'image' : 'text'),
+          enabled: channel.modelConfigs?.[model]?.enabled !== false,
+        }]))
         const updated: ApiChannel = {
           ...channel,
           models: catalog.models,
           imageModels: catalog.imageModels,
           textModels: catalog.textModels,
+          modelConfigs,
           modelsSyncedAt: Date.now(),
           updatedAt: Date.now(),
         }
