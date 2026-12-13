@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react'
 import type { GenerationParams, GenerationRecord } from '../lib/types'
-import { cn, copyText, downloadUrl, uid } from '../lib/utils'
+import { cn, downloadUrl, uid } from '../lib/utils'
 import { useAppStore, useActiveChannel } from '../store/appStore'
 import { generateImages } from '../lib/api'
 import { Composer } from '../components/draw/Composer'
@@ -21,6 +21,7 @@ import { DetailDialog } from '../components/dialogs/DetailDialog'
 import { Select } from '../components/ui/Select'
 import { ConfirmDialog } from '../components/ui/Modal'
 import { useNavigate } from '../lib/router'
+import { providerOf } from '../lib/models'
 
 const PARAMS_KEY = 'klong-draw-params'
 const DEFAULT_PARAMS: GenerationParams = {
@@ -122,11 +123,13 @@ export function DrawPage() {
       try {
         const count = Math.max(1, record.params.n)
         const tasks: Promise<import('../lib/types').GenerateResult>[] = []
+        const channel = channels.find((item) => item.id === record.channelId)
         for (let i = 0; i < count; i++) {
           tasks.push(
             generateImages({
               baseUrl: record.baseUrl,
-              apiKey: channels.find((c) => c.id === record.channelId)?.apiKey || activeChannel?.apiKey || '',
+              apiKey: channel?.apiKey || activeChannel?.apiKey || '',
+              protocol: channel?.modelConfigs?.[record.model]?.protocol ?? providerOf(record.model),
               apiMode: settings.apiMode,
               codexCli: settings.codexCli,
               model: record.model,
@@ -171,7 +174,7 @@ export function DrawPage() {
         setRunningId(null)
       }
     },
-    [channels, activeChannel, settings.apiMode, settings.codexCli, updateRecord, pushToast],
+      [channels, activeChannel, settings.apiMode, settings.codexCli, updateRecord, pushToast],
   )
 
   const submit = useCallback(() => {
@@ -251,8 +254,8 @@ export function DrawPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-[1240px] flex-1 px-3 pb-[300px] pt-4 sm:px-5">
-      <div className="mb-4 flex items-center gap-2">
+    <main className="safe-area-x mx-auto w-full max-w-7xl flex-1 px-3 pb-[360px] sm:px-5 sm:pb-48">
+      <div className="mb-4 mt-6 flex items-center gap-3">
         <button
           aria-label="只看收藏"
           onClick={() => setFavoritesOnly((v) => !v)}
@@ -263,7 +266,7 @@ export function DrawPage() {
         >
           <Star className={cn('h-4 w-4', favoritesOnly && 'fill-current text-amber-500')} />
         </button>
-        <div className="w-[124px]">
+        <div className="w-28 shrink-0">
           <Select compact value={status} options={STATUS_OPTIONS} onChange={setStatus} />
         </div>
         <div className="relative flex-1">
@@ -315,7 +318,7 @@ export function DrawPage() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-2 items-start gap-3 pb-10 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
           {filtered.map((record) => (
             <RecordCard
               key={record.id}
@@ -328,10 +331,6 @@ export function DrawPage() {
               onReuse={reuse}
               onEditOutput={(r) => setMaskTarget({ image: r.images[0], fromRecord: r })}
               onPreview={(r, index) => setPreview({ record: r, index })}
-              onCopyPrompt={async (text) => {
-                const ok = await copyText(text)
-                pushToast(ok ? '提示词已复制' : '复制失败', ok ? 'success' : 'error')
-              }}
               onDragStart={setDragId}
               onDrop={(id) => {
                 if (dragId && dragId !== id) reorderRecords(dragId, id)

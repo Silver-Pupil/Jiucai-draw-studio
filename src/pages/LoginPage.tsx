@@ -3,19 +3,24 @@ import { ArrowRight, Eye, EyeOff, Image as ImageIcon, KeyRound, LockKeyhole, Mes
 import { useAppStore } from '../store/appStore'
 import { useNavigate } from '../lib/router'
 import { Spinner } from '../components/ui/Field'
-import { normalizeBaseUrl, FALLBACK_BASE_URL, GET_KEY_URL } from '../lib/api'
+import { Button } from '../components/ui/Button'
+import { Modal } from '../components/ui/Modal'
+import { fetchModelCatalog, FALLBACK_BASE_URL, GET_KEY_URL } from '../lib/api'
+import { keyMask } from '../lib/models'
 
 export function LoginPage() {
   const navigate = useNavigate()
   const channels = useAppStore((s) => s.channels)
   const addChannel = useAppStore((s) => s.addChannel)
   const setActiveChannel = useAppStore((s) => s.setActiveChannel)
-  const pushToast = useAppStore((s) => s.pushToast)
+  const timeout = useAppStore((s) => s.settings.timeout)
 
   const [apiKey, setApiKey] = useState('')
   const [showKey, setShowKey] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [preview, setPreview] = useState<{ key: string; models: string[] } | null>(null)
+  const [excluded, setExcluded] = useState<string[]>([])
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -38,9 +43,9 @@ export function LoginPage() {
     setError('')
     setLoading(true)
     try {
-      const channel = await addChannel({ apiKey: trimmed, baseUrl: FALLBACK_BASE_URL })
-      setActiveChannel(channel.id)
-      navigate('draw')
+      const { models } = await fetchModelCatalog({ apiKey: trimmed, baseUrl: FALLBACK_BASE_URL, timeout })
+      setExcluded([])
+      setPreview({ key: trimmed, models: [...new Set(models)] })
     } catch (err) {
       setError((err as Error)?.message || '密钥验证失败，请检查后重试')
     } finally {
@@ -48,15 +53,33 @@ export function LoginPage() {
     }
   }
 
+  const enabled = preview?.models.filter((model) => !excluded.includes(model)) ?? []
+  const closePreview = () => { if (!loading) setPreview(null) }
+  const confirmChannel = async () => {
+    if (!preview || !enabled.length || loading) return
+    setLoading(true)
+    try {
+      const channel = await addChannel({ apiKey: preview.key, baseUrl: FALLBACK_BASE_URL, models: enabled })
+      setActiveChannel(channel.id)
+      setPreview(null)
+      navigate('draw')
+    } catch (err) {
+      setPreview(null)
+      setError((err as Error).message || '保存密钥失败，请重试')
+    } finally {
+      setLoading(false)
+    }
+  }
+
   return (
-    <div className="login-page relative min-h-screen overflow-hidden">
-      <div className="relative grid min-h-screen w-full md:grid-cols-[46%_54%]">
+    <main className="ui-app-background relative min-h-screen overflow-hidden px-4 py-5 text-[var(--ui-fg-strong)] sm:px-6 sm:py-8">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 hidden w-[48vw] border-r border-[#dfe8d8] bg-[#eef4e9] dark:border-white/[0.06] dark:bg-[#101a15] lg:block" />
+      <section className="relative z-10 mx-auto grid min-h-[calc(100vh-2.5rem)] w-full max-w-6xl items-center gap-8 py-4 sm:min-h-[calc(100vh-4rem)] sm:py-6 lg:grid-cols-[minmax(0,1fr)_minmax(380px,440px)] lg:gap-16 lg:py-8">
         {/* 左侧品牌区 */}
-        <section className="login-brand relative hidden flex-col justify-center px-10 md:flex xl:px-16">
-          <div className="relative z-10 mx-auto w-full max-w-[470px] pb-24">
+        <div className="flex min-h-[230px] flex-col justify-between lg:min-h-[560px] lg:py-3">
             <div className="flex items-center gap-3">
-              <span className="login-logo-ring flex h-11 w-11 items-center justify-center rounded-full">
-                <img src="./klong.png" alt="恐龙绘图站" className="h-9 w-9 object-contain" />
+              <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#c7d8bf] bg-white/75 p-1.5 shadow-sm dark:border-white/[0.10] dark:bg-white/[0.08]">
+                <img src="./klong.png" alt="" className="h-full w-full object-contain" />
               </span>
               <div className="leading-tight">
                 <div className="text-[15px] font-semibold text-[#1c241c] dark:text-gray-100">恐龙绘图站</div>
@@ -64,22 +87,23 @@ export function LoginPage() {
               </div>
             </div>
 
-            <div className="mt-6 flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.18em] text-[#8fa184] dark:text-gray-400">
+          <div className="relative mt-8 max-w-[560px] lg:mt-0">
+            <div className="mb-4 inline-flex items-center gap-2 text-xs font-semibold uppercase text-[#547047] dark:text-[#b7d5a8]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#9cb78c]" />
               Klong creative studio
             </div>
 
-            <h1 className="mt-3 text-[38px] font-semibold leading-[1.1] tracking-[-0.02em] text-[#111811] sm:text-[50px] dark:text-gray-50">
+            <h1 className="max-w-[520px] text-4xl font-bold leading-[1.08] sm:text-5xl lg:text-6xl">
               把想法，
-              <br />
+              <br className="hidden sm:block" />
               变成一张图。
             </h1>
 
-            <p className="mt-5 max-w-[420px] text-[13px] leading-6 text-[#5e6b58] dark:text-gray-400">
+            <p className="ui-text-muted mt-5 max-w-[430px] text-sm leading-7 sm:text-base">
               从灵感草稿到精修成图，也可以随时切换文本对话。每把密钥独立管理自己的模型。
             </p>
 
-            <div className="mt-8 grid max-w-[420px] grid-cols-2 gap-4 border-t border-[#dfe9d6] pt-6 dark:border-white/10">
+            <div className="mt-8 grid max-w-[470px] grid-cols-2 gap-3 border-t border-[#d3dfce] pt-4 dark:border-white/10 sm:mt-10 sm:gap-7">
               <div className="flex items-start gap-2.5">
                 <span className="login-feature-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]">
                   <ImageIcon className="h-4 w-4" />
@@ -100,47 +124,40 @@ export function LoginPage() {
               </div>
             </div>
 
-            <p className="mt-10 text-[11px] text-[#9aa896] dark:text-gray-500">灵感不设限，工具只为创作服务。</p>
           </div>
-
-          <img
-            src="./klong.png"
-            alt=""
-            aria-hidden
-            className="login-dino pointer-events-none absolute bottom-0 right-[6%] z-0 h-[210px] w-[210px] object-contain"
-          />
-        </section>
+          <div className="mt-8 hidden items-end justify-between gap-6 lg:flex">
+            <p className="ui-text-subtle text-xs">灵感不设限，工具只为创作服务。</p>
+            <div className="relative h-40 w-48">
+              <img src="./klong.png" alt="" className="absolute -bottom-1 left-0 h-52 w-52 object-contain drop-shadow-[0_18px_18px_rgba(72,90,57,0.16)]" />
+            </div>
+          </div>
+        </div>
 
         {/* 右侧表单区 */}
-        <section className="login-form-panel flex min-h-screen items-center justify-center px-4 py-10 sm:px-8">
-          <div className="w-full max-w-[420px]">
-            <div className="mb-6 flex items-center gap-3 md:hidden">
-              <img src="./klong.png" alt="恐龙绘图站" className="h-10 w-10 object-contain" />
-              <div>
-                <div className="text-[15px] font-semibold">恐龙绘图站</div>
-                <div className="text-[11px] ui-text-muted">创作工作台</div>
-              </div>
-            </div>
-
-            <div className="login-card rounded-[26px] border p-6 sm:p-7">
-              <div className="flex items-start justify-between gap-3">
-                <span className="login-lock flex h-10 w-10 items-center justify-center rounded-[14px]">
-                  <LockKeyhole className="h-5 w-5" />
-                </span>
-                <span className="login-badge inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-medium">
+        <form className="ui-glass-shell w-full rounded-[2rem] p-5 sm:p-7" onSubmit={(event) => {
+          event.preventDefault()
+          if (!loading) void enter(apiKey)
+        }}>
+              <div className="mb-6 flex items-start justify-between gap-4">
+                <div>
+                  <span className="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--ui-primary-bg)] text-[var(--ui-primary-fg)] shadow-[var(--ui-primary-shadow)]">
+                    <LockKeyhole className="h-5 w-5" />
+                  </span>
+                  <h2 className="text-2xl font-bold">添加密钥</h2>
+                  <p className="ui-text-muted mt-1.5 text-sm">验证 Key，先预览模型后再保存</p>
+                </div>
+                <span className="ui-text-muted inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#d8e5d2] bg-[#f5f9f2] px-2.5 py-1 text-[11px] font-medium dark:border-white/10 dark:bg-white/[0.06]">
                   <ShieldCheck className="h-3.5 w-3.5" />
                   安全验证
                 </span>
               </div>
-
-              <h2 className="mt-4 text-[19px] font-semibold">添加密钥</h2>
-              <p className="mt-1 text-[12px] ui-text-muted">验证 Key，先预览模型后再保存</p>
 
               {channels.length > 0 && (
                 <div className="mt-4 space-y-1.5">
                   {channels.map((channel) => (
                     <button
                       key={channel.id}
+                      type="button"
                       onClick={() => {
                         setActiveChannel(channel.id)
                         navigate('draw')
@@ -176,11 +193,8 @@ export function LoginPage() {
                       setApiKey(e.target.value)
                       setError('')
                     }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && !loading) void enter(apiKey)
-                    }}
                     placeholder="sk-..."
-                    className="login-input h-11 w-full rounded-xl border pl-10 pr-10 text-sm outline-none transition focus:ring-2 focus:ring-[#b9d3aa]/60"
+                    className="ui-control h-14 w-full rounded-2xl pl-11 pr-12 text-sm"
                   />
                   <button
                     type="button"
@@ -195,9 +209,9 @@ export function LoginPage() {
               </div>
 
               <button
-                onClick={() => void enter(apiKey)}
+                type="submit"
                 disabled={loading}
-                className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#171a17] text-sm font-medium text-white transition hover:bg-[#22261f] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-white"
+                className="ui-button-primary mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-2xl border text-sm font-medium disabled:opacity-60"
               >
                 {loading ? (
                   <>
@@ -216,22 +230,46 @@ export function LoginPage() {
                 href={GET_KEY_URL}
                 target="_blank"
                 rel="noreferrer"
-                className="login-getkey mt-2.5 flex h-12 w-full items-center gap-2.5 rounded-xl border px-4 text-sm font-medium transition hover:brightness-[.98]"
+                className="mt-3 flex h-16 w-full items-center justify-between rounded-2xl border border-[#9ab788] bg-[#dcebd4] px-5 text-[#294125] shadow-[0_8px_18px_rgba(91,120,75,0.14)] transition hover:bg-[#d1e5c7] dark:border-[#759766] dark:bg-[#b8d79e] dark:text-[#1c2b18]"
               >
-                <KeyRound className="h-4 w-4" />
-                <span className="flex-1 text-left">获取 Key</span>
+                <span className="flex items-center gap-3 font-bold">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/60 dark:bg-black/10"><KeyRound className="h-4 w-4" /></span>
+                  获取 Key
+                </span>
                 <ArrowRight className="h-4 w-4" />
               </a>
 
-              <p className="mt-4 text-center text-[10px] ui-label-muted">使用有效密钥即可开始创作</p>
+              <p className="ui-text-subtle mt-4 text-center text-[11px]">使用有效密钥即可开始创作</p>
+        </form>
+      </section>
+      {preview && (
+        <Modal open onClose={closePreview} title="确认保存密钥" subtitle="勾选要启用的模型。" footer={(
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs ui-label-muted">已启用 {enabled.length} / {preview.models.length}</span>
+            <div className="flex gap-2">
+              <Button size="sm" disabled={loading} onClick={closePreview}>取消</Button>
+              <Button size="sm" variant="primary" disabled={loading || !enabled.length} onClick={() => void confirmChannel()}>
+                {loading ? '保存中...' : '确认保存'}
+              </Button>
             </div>
-
-            <p className="mt-5 text-center text-[10px] ui-label-muted">
-              密钥仅保存在你的浏览器本地 · 支持任意 OpenAI 兼容接口
-            </p>
           </div>
-        </section>
-      </div>
-    </div>
+        )}>
+          <div className="mb-3 break-all text-xs ui-text-muted">{keyMask(preview.key)}</div>
+          <ul className="divide-y divide-[var(--ui-divider)]">
+            {preview.models.map((model) => (
+              <li key={model}>
+                <label className="flex cursor-pointer items-center gap-2 py-2 text-sm">
+                  <input type="checkbox" checked={!excluded.includes(model)} disabled={loading} onChange={(event) => {
+                    const checked = event.target.checked
+                    setExcluded((current) => checked ? current.filter((id) => id !== model) : [...current, model])
+                  }} />
+                  <span className="min-w-0 break-all">{model}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </Modal>
+      )}
+    </main>
   )
 }

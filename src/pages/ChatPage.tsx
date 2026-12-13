@@ -23,6 +23,7 @@ import { useAppStore, useActiveChannel } from '../store/appStore'
 import { streamChat } from '../lib/api'
 import { Select } from '../components/ui/Select'
 import { useNavigate } from '../lib/router'
+import { providerOf } from '../lib/models'
 
 /** 轻量 Markdown 渲染：代码块 / 行内代码 / 粗体 / 标题 / 列表。 */
 function renderMarkdown(text: string) {
@@ -170,7 +171,10 @@ export function ChatPage() {
     const text = (opts?.text ?? input).trim()
     const images = opts?.images ?? attachments
     if (!text && !images.length) return
-    const key = channels.find((c) => c.textModels.includes(model))?.apiKey || activeChannel?.apiKey
+    const chatChannel = channels.find((channel) => channel.id === current?.channelId && channel.textModels.includes(model))
+      || channels.find((channel) => channel.textModels.includes(model))
+      || activeChannel
+    const key = chatChannel?.apiKey
     if (!key) {
       pushToast('请先配置密钥和文本模型', 'error')
       navigate('login')
@@ -216,9 +220,10 @@ export function ChatPage() {
     try {
       let acc = ''
       await streamChat({
-        baseUrl: channels.find((c) => c.textModels.includes(model))?.baseUrl || activeChannel?.baseUrl || settings.baseUrl,
+        baseUrl: chatChannel?.baseUrl || settings.baseUrl,
         apiKey: key,
         model,
+        protocol: chatChannel?.modelConfigs?.[model]?.protocol ?? providerOf(model),
         messages: history,
         signal: controller.signal,
         onDelta: (delta) => {

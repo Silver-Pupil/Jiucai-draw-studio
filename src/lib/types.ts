@@ -10,6 +10,9 @@ export interface ModelConfig {
   displayName?: string
   image?: boolean
   text?: boolean
+  protocol?: 'openai' | 'gemini'
+  capability?: 'image' | 'text'
+  enabled?: boolean
   supportsQuality?: boolean
   supportsN?: boolean
   supportsModeration?: boolean
@@ -117,6 +120,7 @@ export interface ModelCatalog {
 export interface GenerateRequest {
   baseUrl: string
   apiKey: string
+  protocol?: 'openai' | 'gemini'
   apiMode: ApiMode
   codexCli: boolean
   model: string

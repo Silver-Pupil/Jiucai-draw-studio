@@ -111,10 +111,30 @@ export async function fetchModelCatalog(opts: {
     if (!resp.ok) throw new ApiError(await readError(resp), resp.status)
     const data = await resp.json()
     const list: string[] = []
-    const raw = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : []
+    const raw = Array.isArray(data?.data)
+      ? data.data
+      : Array.isArray(data?.models)
+        ? data.models
+        : Array.isArray(data)
+          ? data
+          : []
+    const seen = new Set<string>()
     for (const item of raw) {
-      const id = typeof item === 'string' ? item : item?.id
-      if (id) list.push(String(id))
+      const id = typeof item === 'string'
+        ? item
+        : typeof item?.id === 'string'
+          ? item.id
+          : typeof item?.model === 'string'
+            ? item.model
+            : typeof item?.name === 'string'
+              ? item.name.replace(/^models\//, '')
+              : ''
+      const model = id.trim()
+      const normalized = model.toLowerCase()
+      if (model && !seen.has(normalized)) {
+        list.push(model)
+        seen.add(normalized)
+      }
     }
     if (!list.length) throw new ApiError('该密钥没有返回可用模型')
     return {
@@ -200,7 +220,7 @@ export async function generateImages(req: GenerateRequest): Promise<GenerateResu
   if (!apiKey.trim()) throw new ApiError('请先配置密钥')
   if (!prompt.trim() && !referenceImages.length) throw new ApiError('请填写提示词')
 
-  if (isGeminiImageModel(model)) return generateViaGemini(req)
+  if (req.protocol === 'gemini' || (!req.protocol && isGeminiImageModel(model))) return generateViaGemini(req)
   if (req.apiMode === 'responses') return generateViaResponses(req)
   if (!isGptImageModel(model) && !isImageModel(model)) {
     // 未知模型仍按 images 接口尝试
@@ -382,11 +402,39 @@ export async function streamChat(opts: {
   baseUrl: string
   apiKey: string
   model: string
+  protocol?: 'openai' | 'gemini'
   messages: { role: 'system' | 'user' | 'assistant'; content: string }[]
   signal?: AbortSignal
   onDelta: (text: string) => void
 }): Promise<string> {
-  const { baseUrl, apiKey, model, messages, signal, onDelta } = opts
+  const { baseUrl, apiKey, model, protocol, messages, signal, onDelta } = opts
+  if (protocol === 'gemini') {
+    const systemInstruction = messages.find((message) => message.role === 'system')?.content
+    const contents = messages
+      .filter((message) => message.role !== 'system')
+      .map((message) => ({
+        role: message.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: message.content }],
+      }))
+    const resp = await fetch(geminiUrl(baseUrl, model, 'generateContent'), {
+      method: 'POST',
+      headers: { ...authHeaders(apiKey), 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents,
+        ...(systemInstruction ? { systemInstruction: { parts: [{ text: systemInstruction }] } } : {}),
+      }),
+      cache: 'no-store',
+      signal,
+    })
+    if (!resp.ok) throw new ApiError(await readError(resp), resp.status)
+    const data = await resp.json()
+    const text = (data?.candidates?.[0]?.content?.parts || [])
+      .map((part: { text?: string }) => part.text || '')
+      .join('')
+    if (!text) throw new ApiError('Gemini 未返回文本内容')
+    onDelta(text)
+    return text
+  }
   const resp = await fetch(apiUrl(baseUrl, 'chat/completions'), {
     method: 'POST',
     headers: { ...authHeaders(apiKey), 'Content-Type': 'application/json' },

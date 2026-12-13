@@ -4,6 +4,7 @@ import {
   Check,
   Database,
   History,
+  Info,
   KeyRound,
   Plus,
   RefreshCw,
@@ -16,7 +17,9 @@ import { Select } from '../ui/Select'
 import { Switch } from '../ui/Field'
 import { cn, downloadUrl } from '../../lib/utils'
 import { DEFAULT_SETTINGS, applyAppearance, useAppStore } from '../../store/appStore'
-import type { ApiChannel, AppearanceMaterial, ColorTheme, Settings } from '../../lib/types'
+import type { ApiChannel, AppearanceMaterial, ColorTheme, ModelCatalog, ModelConfig, Settings } from '../../lib/types'
+import { fetchModelCatalog } from '../../lib/api'
+import { providerOf } from '../../lib/models'
 import { idbSet } from '../../lib/db'
 
 type Tab = 'habits' | 'keys' | 'usage' | 'data'
@@ -37,7 +40,7 @@ const THEMES: { value: ColorTheme; title: string; desc: string; color: string }[
 
 export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [tab, setTab] = useState<Tab>('habits')
-  const { settings, setSettings, channels, activeChannelId, setActiveChannel, removeChannel, syncChannel, pushToast } = useAppStore()
+  const { settings, setSettings, channels, activeChannelId, setActiveChannel, removeChannel, pushToast } = useAppStore()
   const addChannel = useAppStore((s) => s.addChannel)
   const records = useAppStore((s) => s.records)
   const conversations = useAppStore((s) => s.conversations)
@@ -47,6 +50,45 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
   const [newKey, setNewKey] = useState('')
   const [adding, setAdding] = useState(false)
   const [syncing, setSyncing] = useState<string | null>(null)
+  const [refreshTarget, setRefreshTarget] = useState<ApiChannel | null>(null)
+  const [refreshCatalog, setRefreshCatalog] = useState<ModelCatalog | null>(null)
+  const [refreshConfigs, setRefreshConfigs] = useState<Record<string, ModelConfig>>({})
+
+  const closeRefresh = () => {
+    setRefreshTarget(null)
+    setRefreshCatalog(null)
+    setRefreshConfigs({})
+  }
+
+  const saveRefreshedCatalog = () => {
+    if (!refreshTarget || !refreshCatalog) return
+    const channel = useAppStore.getState().channels.find((item) => item.id === refreshTarget.id)
+    if (!channel) {
+      pushToast('密钥已不存在，请重新刷新', 'error')
+      closeRefresh()
+      return
+    }
+
+    const imageModels = refreshCatalog.models.filter(
+      (model) => refreshConfigs[model]?.enabled && refreshConfigs[model]?.capability === 'image',
+    )
+    const textModels = refreshCatalog.models.filter(
+      (model) => refreshConfigs[model]?.enabled && refreshConfigs[model]?.capability === 'text',
+    )
+    useAppStore.getState().updateChannel(channel.id, {
+      models: refreshCatalog.models,
+      imageModels,
+      textModels,
+      modelConfigs: Object.fromEntries(refreshCatalog.models.map((model) => [
+        model,
+        { ...channel.modelConfigs?.[model], ...refreshConfigs[model], enabled: refreshConfigs[model]?.enabled ?? false },
+      ])),
+      modelsSyncedAt: Date.now(),
+      updatedAt: Date.now(),
+    })
+    pushToast(`${channel.name} 模型配置已保存`, 'success')
+    closeRefresh()
+  }
 
   const imageOptions = useMemo(() => {
     const list: { value: string; label: string; hint?: string }[] = []
@@ -74,6 +116,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
     <Modal
       open={open}
       onClose={onClose}
+      closeOnEscape={!refreshTarget}
       width={880}
       title="设置"
       subtitle="管理偏好、密钥、使用记录和本地数据。"
@@ -251,10 +294,20 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
                       onSync={async () => {
                         setSyncing(channel.id)
                         try {
-                          const updated = await syncChannel(channel.id)
-                          pushToast(`已刷新 ${updated.models.length} 个模型`)
+                          const catalog = await fetchModelCatalog({ baseUrl: channel.baseUrl, apiKey: channel.apiKey, timeout: settings.timeout })
+                          const availableModels = new Set([...catalog.imageModels, ...catalog.textModels])
+                          setRefreshTarget(channel)
+                          setRefreshCatalog(catalog)
+                          setRefreshConfigs(Object.fromEntries(catalog.models.map((model) => [model, {
+                            ...channel.modelConfigs?.[model],
+                            enabled: channel.modelConfigs?.[model]?.enabled ?? availableModels.has(model),
+                            capability: channel.modelConfigs?.[model]?.capability ?? (
+                              catalog.imageModels.includes(model) && !catalog.textModels.includes(model) ? 'image' : 'text'
+                            ),
+                            protocol: channel.modelConfigs?.[model]?.protocol ?? providerOf(model),
+                          }])))
                         } catch (err) {
-                          pushToast((err as Error).message, 'error')
+                          pushToast(`模型刷新失败：${(err as Error).message}`, 'error')
                         } finally {
                           setSyncing(null)
                         }
@@ -415,6 +468,130 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
           )}
         </div>
       </div>
+      {refreshTarget && refreshCatalog && (
+        <Modal
+          open
+          onClose={closeRefresh}
+          title="确认保存密钥"
+          subtitle="下面是这把密钥从固定接口拉取到的模型目录。勾选要启用的模型，再设置用途和协议。"
+          width={576}
+          zIndexClassName="z-[100]"
+          className="rounded-3xl"
+        >
+          <div className="space-y-4">
+            <div className="ui-panel flex items-center justify-between gap-3 p-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="ui-panel-icon ui-panel-icon-key shrink-0"><KeyRound className="h-4 w-4" /></span>
+                <div className="min-w-0">
+                  <p className="ui-text-strong truncate text-sm font-semibold">{refreshTarget.name}</p>
+                  <p className="ui-label-muted mt-0.5 truncate text-xs">{refreshTarget.keyMask}</p>
+                </div>
+              </div>
+              <span className="ui-tag-pill shrink-0 px-2 py-0 text-[10px]">
+                {Object.values(refreshConfigs).filter((config) => config.enabled).length}/{refreshCatalog.models.length} 个已选
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 text-xs">
+              <Info className="h-4 w-4 text-[var(--ui-accent)]" />
+              <span className="ui-text-muted">接口由环境配置固定为 {refreshTarget.baseUrl}</span>
+            </div>
+
+            <div className="ui-metric-card p-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="ui-text-strong inline-flex items-center gap-1.5 text-xs font-semibold">
+                  <Database className="h-3.5 w-3.5" />模型目录
+                </span>
+                <span className="ui-label-muted text-[11px]">
+                  已选 {Object.values(refreshConfigs).filter((config) => config.enabled).length} 个
+                </span>
+              </div>
+              <div className="custom-scrollbar max-h-80 overflow-y-auto rounded-xl border border-[var(--ui-card-border)] bg-[var(--ui-control-bg)] p-2">
+                <div className="grid gap-2">
+                  {refreshCatalog.models.map((model) => {
+                    const config = refreshConfigs[model]
+                    const enabled = config?.enabled === true
+                    return (
+                      <div key={model} className={cn(
+                        'rounded-lg border border-[var(--ui-card-border)] bg-[var(--ui-panel-bg)] px-2.5 py-2 transition-opacity',
+                        !enabled && 'opacity-60',
+                      )}>
+                        <div className="flex min-w-0 items-center gap-2">
+                          <button
+                            type="button"
+                            aria-label={enabled ? `取消选择 ${model}` : `选择 ${model}`}
+                            aria-pressed={enabled}
+                            title={enabled ? '取消选择此模型' : '选择此模型'}
+                            onClick={() => setRefreshConfigs((current) => ({
+                              ...current,
+                              [model]: { ...current[model], enabled: !enabled },
+                            }))}
+                            className={cn('ui-model-toggle', enabled && 'ui-model-toggle-active')}
+                          >
+                            {enabled && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+                          </button>
+                          <span className="ui-text-strong min-w-0 flex-1 truncate text-xs font-medium" title={model}>{model}</span>
+                        </div>
+                        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                          <div className="flex min-w-0 items-center gap-2 text-[11px]">
+                            <span className="ui-label-muted w-7 shrink-0">用途</span>
+                            <Select
+                              compact
+                              portal
+                              className="min-w-0 flex-1"
+                              buttonClassName="ui-control h-8 rounded-xl px-2 text-[11px]"
+                              menuClassName="min-w-[9rem]"
+                              value={config?.capability ?? 'text'}
+                              options={[{ value: 'image', label: '画图' }, { value: 'text', label: '文字' }]}
+                              onChange={(value) => setRefreshConfigs((current) => ({
+                                ...current,
+                                [model]: { ...current[model], capability: value as ModelConfig['capability'] },
+                              }))}
+                              disabled={!enabled}
+                            />
+                          </div>
+                          <div className="flex min-w-0 items-center gap-2 text-[11px]">
+                            <span className="ui-label-muted w-7 shrink-0">协议</span>
+                            <Select
+                              compact
+                              portal
+                              className="min-w-0 flex-1"
+                              buttonClassName="ui-control h-8 rounded-xl px-2 text-[11px]"
+                              menuClassName="min-w-[9rem]"
+                              value={config?.protocol ?? 'openai'}
+                              options={[{ value: 'openai', label: 'OpenAI' }, { value: 'gemini', label: 'Gemini' }]}
+                              onChange={(value) => setRefreshConfigs((current) => ({
+                                ...current,
+                                [model]: { ...current[model], protocol: value as ModelConfig['protocol'] },
+                              }))}
+                              disabled={!enabled}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {!Object.values(refreshConfigs).some((config) => config.enabled) && (
+              <p className="ui-label-muted text-xs">至少选择一个模型后才能保存这把密钥。</p>
+            )}
+            <div className="flex justify-end gap-2 pt-1">
+              <button type="button" className="ui-button-outline h-9 rounded-xl border px-4 text-xs" onClick={closeRefresh}>取消</button>
+              <button
+                type="button"
+                className="ui-button-primary h-9 rounded-xl border px-4 text-xs disabled:cursor-not-allowed disabled:opacity-45"
+                disabled={!Object.values(refreshConfigs).some((config) => config.enabled)}
+                onClick={saveRefreshedCatalog}
+              >
+                确认保存
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </Modal>
   )
 }
@@ -522,7 +699,7 @@ function ChannelRow({
         </button>
         <button onClick={onSync} disabled={syncing} className="ui-button-outline flex h-7 items-center gap-1 rounded-lg border px-2 text-[10px]">
           <RefreshCw className={cn('h-3 w-3', syncing && 'animate-spin')} />
-          刷新
+          {syncing ? '拉取中...' : '刷新模型'}
         </button>
         <button onClick={onRemove} className="rounded-lg p-1.5 text-[var(--ui-danger-fg)] transition hover:bg-[var(--ui-danger-bg)]">
           <Trash2 className="h-3.5 w-3.5" />

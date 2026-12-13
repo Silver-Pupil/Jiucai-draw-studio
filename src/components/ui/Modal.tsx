@@ -16,6 +16,8 @@ interface ModalProps {
   className?: string
   bodyClassName?: string
   hideHeader?: boolean
+  closeOnEscape?: boolean
+  zIndexClassName?: string
 }
 
 export function Modal({
@@ -30,13 +32,15 @@ export function Modal({
   className,
   bodyClassName,
   hideHeader,
+  closeOnEscape = true,
+  zIndexClassName = 'z-[90]',
 }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape' && closeOnEscape && !e.defaultPrevented) onClose()
     }
     document.addEventListener('keydown', onKey)
     const prev = document.body.style.overflow
@@ -45,13 +49,13 @@ export function Modal({
       document.removeEventListener('keydown', onKey)
       document.body.style.overflow = prev
     }
-  }, [open, onClose])
+  }, [open, onClose, closeOnEscape])
 
   if (!open) return null
 
   return createPortal(
     <div
-      className="ui-modal-backdrop fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-6"
+      className={cn('ui-modal-backdrop fixed inset-0 flex items-center justify-center p-3 sm:p-6', zIndexClassName)}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}

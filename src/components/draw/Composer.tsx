@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { fileToDataUrl } from '../../lib/utils'
-import { ArrowUp, Eraser, ImagePlus, Square, Wand2 } from 'lucide-react'
+import { ArrowRight, Eraser, Paperclip, Square, Wand2 } from 'lucide-react'
 import type { ApiChannel, GenerationParams, Settings } from '../../lib/types'
 import { cn } from '../../lib/utils'
 import { Select } from '../ui/Select'
@@ -97,16 +97,15 @@ export function Composer(props: ComposerProps) {
     el.style.height = `${Math.min(el.scrollHeight, 200)}px`
   }, [prompt])
 
-  const modelOptions = useMemo(() => {
-    const options: { value: string; label: string; hint?: string }[] = []
-    const sorted = [...channels].sort((a, b) => (a.id === activeChannelId ? -1 : b.id === activeChannelId ? 1 : 0))
-    for (const channel of sorted) {
-      for (const model of channel.imageModels) {
-        options.push({ value: model, label: model, hint: channel.name })
-      }
-    }
-    return options
-  }, [channels, activeChannelId])
+  const modelGroups = useMemo(() => channels.filter((channel) => channel.imageModels.length).map((channel) => ({
+    id: channel.id,
+    label: channel.name,
+    options: channel.imageModels.map((model) => ({
+      value: JSON.stringify([channel.id, model]),
+      label: channel.modelConfigs?.[model]?.displayName || model,
+      model,
+    })),
+  })), [channels])
 
   const qualityDisabled = settings.codexCli
   const moderationDisabled = settings.apiMode === 'responses'
@@ -115,16 +114,15 @@ export function Composer(props: ComposerProps) {
   const keyHint =
     channels.length === 0
       ? '请先配置密钥和图片模型'
-      : modelOptions.length === 0
+      : modelGroups.length === 0
         ? '请先添加密钥并选择图片模型'
         : null
 
   const canSubmit = !running && prompt.trim().length > 0 && !keyHint && !modelRequired
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-3 pb-[max(12px,var(--safe-area-bottom))] pt-6">
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[var(--ui-app-bg)] via-[var(--ui-app-bg)]/85 to-transparent" />
-      <div className="pointer-events-auto relative w-full max-w-[980px]">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[max(16px,var(--safe-area-bottom))] z-30 flex justify-center px-3 sm:bottom-6 sm:px-4">
+      <div className="pointer-events-auto relative w-full max-w-5xl">
         {referenceImages.length > 0 && (
           <div className="mb-2 rounded-2xl border border-[var(--ui-panel-border)] bg-[var(--ui-panel-bg)] px-3 py-2 shadow-sm backdrop-blur">
             <ReferenceTray
@@ -168,20 +166,26 @@ export function Composer(props: ComposerProps) {
             </button>
           </div>
 
-          <div className="mt-1 grid grid-cols-2 gap-2 border-t border-[var(--ui-divider)] px-1 pt-2 sm:grid-cols-4 lg:grid-cols-9">
-            <div className="col-span-2 sm:col-span-2">
+          <div className="mt-3 grid grid-cols-2 gap-2 px-1 sm:grid-cols-4 lg:grid-cols-[minmax(168px,1.55fr)_repeat(6,minmax(66px,1fr))_auto]">
+            <div className="col-span-2 min-w-0 lg:col-span-1">
               <div className="mb-1 text-[10px] font-medium ui-label-muted">图片模型</div>
               <Select
                 compact
-                value={settings.model}
+                value={JSON.stringify([activeChannelId, settings.model])}
                 placeholder={keyHint || '图片模型'}
-                options={modelOptions}
+                options={[]}
+                groups={modelGroups}
+                placement="above"
                 onChange={(value) => {
-                  const channel = channels.find((c) => c.imageModels.includes(value))
-                  if (channel) onModelChange(value, channel.id)
+                  for (const group of modelGroups) {
+                    const option = group.options.find((item) => item.value === value)
+                    if (option) {
+                      onModelChange(option.model, group.id)
+                      break
+                    }
+                  }
                 }}
-                disabled={!modelOptions.length}
-                searchable
+                disabled={!modelGroups.length}
               />
             </div>
 
@@ -260,14 +264,14 @@ export function Composer(props: ComposerProps) {
               />
             </div>
 
-            <div className="col-span-2 flex items-end justify-end gap-1.5 sm:col-span-4 lg:col-span-1 lg:justify-end">
+            <div className="col-span-2 flex items-end justify-end gap-2 sm:col-span-4 lg:col-span-1">
               <button
                 aria-label="上传参考图"
                 onClick={() => fileRef.current?.click()}
                 className="ui-button-outline flex h-9 w-9 items-center justify-center rounded-xl border transition"
                 title="上传参考图"
               >
-                <ImagePlus className="h-4 w-4" />
+                <Paperclip className="h-4 w-4" />
               </button>
               {maskImage && (
                 <button
@@ -294,13 +298,14 @@ export function Composer(props: ComposerProps) {
                   onClick={onSubmit}
                   disabled={!canSubmit}
                   className={cn(
-                    'flex h-10 w-10 items-center justify-center rounded-[14px] border transition',
+                    'flex h-10 flex-1 items-center justify-center gap-2 rounded-[14px] border text-sm transition sm:w-10 sm:flex-none',
                     canSubmit
                       ? 'border-[var(--ui-primary-border)] bg-[var(--ui-primary-bg)] text-[var(--ui-primary-fg)] shadow-sm hover:brightness-110 active:scale-95'
                       : 'cursor-not-allowed border-[var(--ui-control-border)] bg-[var(--ui-muted-surface)] text-[var(--ui-fg-subtle)]',
                   )}
                 >
-                  <ArrowUp className="h-4 w-4" />
+                  <ArrowRight className="h-4 w-4" />
+                  <span className="sm:sr-only">开始生成</span>
                 </button>
               )}
             </div>
