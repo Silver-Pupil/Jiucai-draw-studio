@@ -206,6 +206,7 @@ export function Composer(props: ComposerProps) {
                 compact
                 value={params.quality}
                 options={QUALITY_OPTIONS}
+                placement="above"
                 onChange={(v) => onParamsChange({ quality: v as GenerationParams['quality'] })}
                 disabled={qualityDisabled}
               />
@@ -217,6 +218,7 @@ export function Composer(props: ComposerProps) {
                 compact
                 value={params.output_format}
                 options={FORMAT_OPTIONS}
+                placement="above"
                 onChange={(v) => {
                   const fmt = v as GenerationParams['output_format']
                   onParamsChange({ output_format: fmt, output_compression: fmt === 'png' ? null : params.output_compression })
@@ -247,6 +249,7 @@ export function Composer(props: ComposerProps) {
                 compact
                 value={params.moderation}
                 options={MODERATION_OPTIONS}
+                placement="above"
                 onChange={(v) => onParamsChange({ moderation: v as GenerationParams['moderation'] })}
                 disabled={moderationDisabled}
               />
