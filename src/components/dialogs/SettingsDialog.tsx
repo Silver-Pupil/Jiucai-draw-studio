@@ -681,7 +681,7 @@ function ChannelRow({
 }) {
   return (
     <div className={cn('rounded-xl border p-2.5', active ? 'ui-choice-active' : 'border-[var(--ui-divider)]')}>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--ui-muted-surface)]">
           <KeyRound className="h-3.5 w-3.5" />
         </span>
@@ -694,14 +694,14 @@ function ChannelRow({
             {channel.keyMask} · {channel.models.length} 个模型 · {channel.baseUrl.replace(/^https?:\/\//, '')}
           </div>
         </div>
-        <button onClick={onUse} disabled={active} className="ui-button-outline h-7 rounded-lg border px-2 text-[10px] disabled:opacity-50">
+        <button onClick={onUse} disabled={active} className="ui-button-outline flex h-7 shrink-0 items-center justify-center rounded-lg border px-2 text-[10px] disabled:opacity-50">
           使用
         </button>
-        <button onClick={onSync} disabled={syncing} className="ui-button-outline flex h-7 items-center gap-1 rounded-lg border px-2 text-[10px]">
+        <button onClick={onSync} disabled={syncing} className="ui-button-outline flex h-7 shrink-0 items-center justify-center gap-1 rounded-lg border px-2 text-[10px]">
           <RefreshCw className={cn('h-3 w-3', syncing && 'animate-spin')} />
           {syncing ? '拉取中...' : '刷新模型'}
         </button>
-        <button onClick={onRemove} className="rounded-lg p-1.5 text-[var(--ui-danger-fg)] transition hover:bg-[var(--ui-danger-bg)]">
+        <button onClick={onRemove} className="ml-auto rounded-lg p-1.5 text-[var(--ui-danger-fg)] transition hover:bg-[var(--ui-danger-bg)]">
           <Trash2 className="h-3.5 w-3.5" />
         </button>
       </div>
