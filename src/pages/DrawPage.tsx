@@ -442,7 +442,10 @@ export function DrawPage() {
         record={preview?.record || null}
         index={preview?.index || 0}
         onClose={() => setPreview(null)}
-        onRetry={(r) => { setPreview(null); retry(r) }}\n        onReuse={(r) => { setPreview(null); reuse(r) }}\n        onDelete={(r) => { setPreview(null); setDeleteTarget([r.id]) }}\n        onFavorite={(r) => toggleFavorite([r.id])}\n        onEditOutput={(r) => {
+        onRetry={(r) => { setPreview(null); retry(r) }}
+        onReuse={(r) => { setPreview(null); reuse(r) }}
+        onDelete={(r) => { setPreview(null); setDeleteTarget([r.id]) }}
+        onFavorite={(r) => toggleFavorite([r.id])}\n        onEditOutput={(r) => {
           setPreview(null)
           setMaskTarget({ image: r.images[0], fromRecord: r })
         }}
