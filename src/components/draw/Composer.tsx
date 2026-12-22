@@ -268,7 +268,7 @@ export function Composer(props: ComposerProps) {
               <button
                 aria-label="上传参考图"
                 onClick={() => fileRef.current?.click()}
-                className="ui-button-outline flex h-9 w-9 items-center justify-center rounded-xl border transition"
+                className="ui-button-outline flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition"
                 title="上传参考图"
               >
                 <Paperclip className="h-4 w-4" />
@@ -277,7 +277,7 @@ export function Composer(props: ComposerProps) {
                 <button
                   aria-label="编辑遮罩"
                   onClick={onEditMask}
-                  className="flex h-9 items-center gap-1 rounded-xl border border-[#6ea8f7] bg-[#eaf2fe] px-2 text-[11px] font-medium text-[#2f6fd0] dark:bg-[#13233a] dark:text-[#8fbaf3]"
+                  className="flex h-9 shrink-0 items-center gap-1 rounded-xl border border-[#6ea8f7] bg-[#eaf2fe] px-2 text-[11px] font-medium text-[#2f6fd0] dark:bg-[#13233a] dark:text-[#8fbaf3]"
                 >
                   <Eraser className="h-3.5 w-3.5" />
                   遮罩
@@ -287,7 +287,7 @@ export function Composer(props: ComposerProps) {
                 <button
                   aria-label="停止生成"
                   onClick={onStop}
-                  className="flex h-10 w-10 items-center justify-center rounded-[14px] border border-[var(--ui-primary-border)] bg-[var(--ui-primary-bg)] text-[var(--ui-primary-fg)] shadow-sm transition hover:brightness-110"
+                  className="flex h-9 w-10 shrink-0 items-center justify-center rounded-[14px] border border-[var(--ui-primary-border)] bg-[var(--ui-primary-bg)] text-[var(--ui-primary-fg)] shadow-sm transition hover:brightness-110"
                 >
                   <Square className="h-3.5 w-3.5 fill-current" />
                 </button>
@@ -298,7 +298,7 @@ export function Composer(props: ComposerProps) {
                   onClick={onSubmit}
                   disabled={!canSubmit}
                   className={cn(
-                    'flex h-10 flex-1 items-center justify-center gap-2 rounded-[14px] border text-sm transition sm:w-10 sm:flex-none',
+                    'flex h-9 flex-1 items-center justify-center gap-2 rounded-[14px] border text-sm transition sm:w-10 sm:flex-none',
                     canSubmit
                       ? 'border-[var(--ui-primary-border)] bg-[var(--ui-primary-bg)] text-[var(--ui-primary-fg)] shadow-sm hover:brightness-110 active:scale-95'
                       : 'cursor-not-allowed border-[var(--ui-control-border)] bg-[var(--ui-muted-surface)] text-[var(--ui-fg-subtle)]',
