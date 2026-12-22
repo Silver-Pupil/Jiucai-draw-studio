@@ -441,8 +441,7 @@ export function DrawPage() {
         open={!!preview}
         record={preview?.record || null}
         index={preview?.index || 0}
-        onClose={() => setPreview(null)}
-        onEditOutput={(r) => {
+        onClose={() => setPreview(null)}\n        onRetry={(r) => { setPreview(null); retry(r) }}\n        onReuse={(r) => { setPreview(null); reuse(r) }}\n        onDelete={(r) => { setPreview(null); setDeleteTarget([r.id]) }}\n        onFavorite={(r) => toggleFavorite([r.id])}\n        onEditOutput={(r) => {
           setPreview(null)
           setMaskTarget({ image: r.images[0], fromRecord: r })
         }}
